@@ -6,28 +6,43 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
+// Route: Health check (useful to confirm the server is up without touching the DB)
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
 // Route: Get all products
 app.get("/select", async (req, res) => {
   try {
     const products = await prisma.product.findMany();
-    res.json({ message: "successs", products });
+    res.json({ message: "success", products });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching products", error });
     console.error(error);
+    res.status(500).json({ message: "Error fetching products" });
   }
 });
 
 // Route: Add a new registration
 app.post("/registerApi", async (req, res) => {
-  const { name, email, phone } = req.body;
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+
+  if (!name || !email || !phone) {
+    return res.status(400).json({ message: "name, email and phone are required" });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: "Invalid email address" });
+  }
+
   try {
     await prisma.User.create({
       data: { name, email, phone },
     });
-    res.json({ message: "success" });
+    res.status(201).json({ message: "success" });
   } catch (error) {
-    res.status(500).json({ message: "Error adding registration", error });
     console.error(error);
+    res.status(500).json({ message: "Error adding registration" });
   }
 });
 
@@ -63,7 +78,13 @@ app.post("/registerApi", async (req, res) => {
 //   }
 // });
 
+// Unknown routes return JSON instead of Express's default HTML page
+app.use((req, res) => {
+  res.status(404).json({ message: "Route not found" });
+});
+
 // Start server
-app.listen(3999, () => {
-  console.log("Server running on port 3999");
+const PORT = process.env.PORT || 3999;
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
